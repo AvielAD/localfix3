@@ -8,7 +8,7 @@ import { ReparacionDto } from "@/DTOS/reparaciones/reparacion"
 import { useRouter } from "next/navigation"
 import { FormatMedDate } from "@/Utilities/DateTimeHelpers/FormattingDate"
 import { RepairByFilters, RepairInput, RepairResumeDto } from "@/application/repairs/dto/repair.dto"
-import FormFilters from '@/application/repairs/form/filters.form'
+import FormFilters, { GetDefaultFilters } from '@/application/repairs/form/filters.form'
 const StatusInfo = {
     "ACCEPT": "font-semibold bg-primary-100 text-primary-800",
     "START": "font-semibold bg-danger-100 text-danger-800",
@@ -19,9 +19,7 @@ const StatusInfo = {
 }
 const Reparaciones = () => {
     const [showFilters, setShowFilters] = useState(false)
-    const [dataValuesFilter, setDataValuesFilter] = useState<RepairByFilters>({
-        states: [1, 2, 5]
-    } as RepairByFilters)
+    const [dataValuesFilter, setDataValuesFilter] = useState<RepairByFilters>(GetDefaultFilters)
     const [dataRepair, setDataRepair] = useState<Array<RepairResumeDto>>()
     const useRefreshContext = useContext(RefreshContext)
     const router = useRouter()
@@ -30,15 +28,14 @@ const Reparaciones = () => {
     useEffect(() => {
         postFetcher('/api/reparaciones/filters', dataValuesFilter)
             .then((data) => {
-                setDataRepair(data)
+                setDataRepair(Array.isArray(data) ? data : [])
             })
     }, [dataValuesFilter])
 
     if (!dataRepair) return <SkeletonTable></SkeletonTable>
 
     const OnSubmitFilters = (values: RepairByFilters) => {
-        console.log(values)
-        setDataValuesFilter(values)
+        setDataValuesFilter({ ...values, name: dataValuesFilter.name })
     }
     const SetClientName = (name: string) => {
         setDataValuesFilter({ ...dataValuesFilter, name })
