@@ -7,6 +7,7 @@ import { FormatMedDate, FormatMedDateString } from '@/Utilities/DateTimeHelpers/
 const Index = React.forwardRef<HTMLDivElement, ReparacionTicket>((
   {
     costoTotal,
+    anticipo,
     modeloEquipo,
     descripcionReparacion,
     descripcionFalla,
@@ -65,6 +66,16 @@ const Index = React.forwardRef<HTMLDivElement, ReparacionTicket>((
           <span>Costo Reparacion</span>
           <span>${costoTotal} mxn</span>
         </p>
+        {anticipo != null && anticipo > 0 && (<>
+          <p className='flex justify-between'>
+            <span>Anticipo</span>
+            <span>${anticipo} mxn</span>
+          </p>
+          <p className='flex justify-between font-bold'>
+            <span>Restante</span>
+            <span>${Math.max(costoTotal - anticipo, 0)} mxn</span>
+          </p>
+        </>)}
       </div>
       <div className=" border-b border border-dashed"></div>
       <div className="">

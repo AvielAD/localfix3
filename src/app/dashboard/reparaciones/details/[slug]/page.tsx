@@ -1,7 +1,8 @@
 'use client'
 
-import { ReparacionAllDto } from "@/DTOS/reparaciones/reparacion"
+import { ReparacionAllDto, StateHistoryDto } from "@/DTOS/reparaciones/reparacion"
 import useSWR from "swr"
+import { DateTime } from "luxon"
 import { useReactToPrint } from 'react-to-print'
 import ComponentNota from '@/components/notalocalfix'
 import { use, useEffect, useRef, useState } from "react"
@@ -14,6 +15,14 @@ import { BarBanner } from "@avielad/componentspublish"
 import FormRepairNew from '@/application/repairs/form/refaction.form'
 import { RefactionDto } from "@/application/repairs/dto/repair.dto"
 
+const StateActions: Record<string, { label: string, icon: string, style: string }> = {
+    START: { label: "Iniciar", icon: "bi-play-fill", style: "bg-theme2-100 text-theme2-700 hover:bg-theme2-600 hover:text-white" },
+    PAUSE: { label: "Pausar", icon: "bi-pause-fill", style: "bg-theme5-100 text-theme5-700 hover:bg-theme5-600 hover:text-white" },
+    DONE: { label: "Marcar terminada", icon: "bi-check2-circle", style: "bg-theme6-100 text-theme6-700 hover:bg-theme6-600 hover:text-white" },
+    DELIVERED: { label: "Entregar", icon: "bi-box-seam", style: "bg-primary-100 text-primary-700 hover:bg-primary-600 hover:text-white" },
+    CANCEL: { label: "Cancelar", icon: "bi-x-circle", style: "bg-danger-100 text-danger-700 hover:bg-danger-600 hover:text-white" },
+}
+
 type DetailsProps = Promise<{ slug: string }>
 
 const Details = (props: { params: DetailsProps }) => {
@@ -23,8 +32,9 @@ const Details = (props: { params: DetailsProps }) => {
 
     const reparacionDetail = useSWR(`/api/reparaciones/${uuid}`, fetcher)
     const refactionList = useSWR(`/api/reparaciones/${uuid}/refaction`, fetcher)
+    const statesData = useSWR<Array<StateHistoryDto>>(`/api/reparaciones/${uuid}/state`, fetcher)
     const empresaData = useSWR(`/api/empresa`, fetcher)
-    const [dropdown, setdropDown] = useState(false)
+    const [pendingState, setPendingState] = useState<TreeDto | null>(null)
     const { toast, changeToast } = useToast()
 
     let allInfo = {} as ReparacionAllDto
@@ -35,6 +45,8 @@ const Details = (props: { params: DetailsProps }) => {
     const handlePrint = useReactToPrint({ contentRef })
 
     
+
+    const stateHistory = Array.isArray(statesData.data) ? statesData.data : []
 
     if (!reparacionDetail.data) return <>loading...</>
     if (reparacionDetail.data) allInfo = reparacionDetail.data
@@ -49,17 +61,19 @@ const Details = (props: { params: DetailsProps }) => {
 
             changeToast({ Message: data.message, Succedded: data.succedded })
             reparacionDetail.mutate()
-            setdropDown(false)
+            statesData.mutate()
         })
     }
     if (reparacionDetail.data) {
         TreeState = TreeStates.find(x => x.name == allInfo.estado.nombre)
     }
+    const advance = Number(allInfo.advancePayment) || 0
+    const nextStates = (TreeState?.value ?? []).map(n => TreeStates.find(x => x.name == n)).filter((x): x is TreeDto => !!x)
 
     return (
         <>
             <Modal show={showModalRefaction} close={() => setShowModalRefaction(false)} styles='p-2'>
-                <div className='overflow-y-scroll h-[400] '>
+                <div className='overflow-y-auto max-h-[90vh] w-[94vw] sm:w-[32rem] md:w-[40rem]'>
                     <FormRepairNew uuidSearch={uuid} toast={changeToast} close={() =>{ setActionModalRefaction(); refactionList.mutate()}}></FormRepairNew>
                 </div>
             </Modal>
@@ -77,6 +91,7 @@ const Details = (props: { params: DetailsProps }) => {
                     descripcionFalla={allInfo?.failureDevice}
                     descripcionReparacion={allInfo?.diagnosticDevice}
                     costoTotal={parseInt(allInfo?.total)}
+                    anticipo={Number(allInfo?.advancePayment) || 0}
                     nombreEmpresa={empresaInfo.nombre}
                     descripcionEmpresa={empresaInfo.descripcion}
                     direccionEmpresa={empresaInfo.direccion}
@@ -85,119 +100,141 @@ const Details = (props: { params: DetailsProps }) => {
                 ></ComponentNota>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-[70%_30%] max-w-(--breakpoint-2xl) mx-auto gap-2">
-                <div className="order-2 md:order-1">
-                    <BarBanner title={{ message: `${allInfo.brand} ${allInfo.model}`, icon: "bi bi-cart4" }} messages={[
-                        { title: "Fecha de Entrega", message: ` ${FormatMedDate(allInfo.dateReception)}` },
-                        { title: "Fecha de Recepcion", message: ` ${FormatMedDate(allInfo.dateReception)}` },
-                        { title: "Costo Reparacion", message: `$ ${allInfo.budget} mxn` }
-                        //{ title: "Estado", message: ` ${TreeStates.find(x => x.name == allInfo.estado.nombre)?.trad}` }
-                    ]}></BarBanner>
-                    <div className="rounded-lg border border-secondary-200 bg-white shadow-xs">
-                        <div className="px-6 py-4 border-b border-secondary-200">
-                            <h3 className="text-lg font-medium">Detalles del Servicio</h3>
-                            <p className="text-sm text-secondary-500">{ }</p>
+            <div className="max-w-(--breakpoint-2xl) mx-auto space-y-4">
+                {/* Encabezado */}
+                <div className="rounded-2xl bg-linear-to-r from-primary-700 to-primary-500 text-white p-5 shadow-sm">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                        <div className="min-w-0">
+                            <p className="text-xs uppercase tracking-wide opacity-80"><i className="bi bi-wrench-adjustable"></i> Reparacion</p>
+                            <h1 className="text-2xl font-bold truncate">{allInfo.brand} {allInfo.model}</h1>
+                            <span className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold ${AssingStateColor(allInfo.estado.nombre)}`}>{TreeState?.trad ?? allInfo.estado.nombre}</span>
                         </div>
-                        <div className="px-6 py-4">
-                            <div className="space-y-4">
-                                <div>
-                                    <h3 className="text-sm font-medium text-secondary-500">Diagnostico</h3>
-                                    <p className="mt-1">{allInfo.failureDevice}</p>
-                                </div>
-
-                                <div className="h-px bg-secondary-200"></div>
-
-                                <div className="h-px bg-gray-200"></div>
-
-                                <div>
-                                    <h3 className="text-sm font-medium text-secondary-500">Servicio a realizar</h3>
-                                    <p className="mt-1 text-sm">{allInfo.diagnosticDevice}</p>
-                                </div>
-                            </div>
+                        <div className="flex gap-2">
+                            <button onClick={handlePrint} title="Imprimir ticket"
+                                className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white/15 hover:bg-white hover:text-primary-700 font-semibold backdrop-blur-sm transition">
+                                <i className="bi bi-printer"></i> Ticket
+                            </button>
+                            <button onClick={setActionModalRefaction} title="Agregar refaccion"
+                                className="flex-1 md:flex-none flex items-center justify-center gap-2 px-4 py-2 rounded-full bg-white text-primary-700 hover:bg-success-500 hover:text-white font-semibold transition">
+                                <i className="bi bi-plus-circle"></i> Refaccion
+                            </button>
                         </div>
                     </div>
                 </div>
-                <div className="order-1 md:order-2 grid grid-rows-2">
-                    <div className="grid grid-cols-1 place-self-center items-center gap-4 my-6 xl:my-2">
-                        <div className="">
-                            <button onClick={handlePrint}
-                                className="p-2 font-semibold w-[200px] bg-primary-100 text-primary-500 rounded-lg hover:bg-primary-500 hover:text-white">Ticket <i className="bi bi-printer"></i> </button>
-                        </div>
-                        <div className="">
-                            <button onClick={setActionModalRefaction} className="p-2 font-semibold w-[200px] bg-success-100 text-success-500 rounded-lg hover:bg-success-500 hover:text-white"> Refaccion <i className="bi bi-wrench"></i></button>
-                        </div>
 
-                        <div className="">
-                            <button disabled={TreeState?.value.length ?? 0 == 0 ? false : true} onClick={() => setdropDown(!dropdown)}
-                                className={`p-2 w-[200px] ${AssingStateColor(allInfo.estado.nombre)} rounded-lg hover:bg-warning-500 hover:text-white`}>{allInfo.estado.nombre} <i className="self-end bi bi-arrow-down"></i></button>
-                            <div className={`absolute ${dropdown ? "visible" : "invisible"} z-10 w-40 rounded-md bg-white shadow-lg ring-1 ring-theme1-500 mt-3`}>
-                                <div className="py-1">
-                                    {
-                                        TreeState?.value.map((item: string, index) => (
-                                            <button onClick={() => changeState(TreeStates.find(x => x.name == item) as any)} key={index} className="w-full rounded-lg block px-4 py-2 text-sm text-gray-700 hover:bg-success-200 hover:text-success-700">{item}</button>
-                                        ))
-                                    }
-                                </div>
+                {/* Indicadores */}
+                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    {[
+                        { icon: "bi-calendar-check", label: "Recepcion", value: FormatMedDate(allInfo.dateReception) },
+                        { icon: "bi-calendar-event", label: "Entrega", value: FormatMedDate(allInfo.dateDelivery) },
+                        { icon: "bi-cash-stack", label: "Costo", value: `$ ${allInfo.budget}` },
+                        { icon: "bi-wallet2", label: "Anticipo", value: `$ ${advance}` },
+                        { icon: "bi-receipt", label: "Restante", value: `$ ${Math.max((Number(allInfo.total) || 0) - advance, 0)}` },
+                    ].map(item => (
+                        <div key={item.label} className="rounded-xl border border-secondary-200 bg-white p-3 flex items-center gap-3 shadow-xs">
+                            <span className="h-10 w-10 shrink-0 rounded-lg bg-primary-100 text-primary-600 flex items-center justify-center"><i className={`bi ${item.icon}`}></i></span>
+                            <div className="min-w-0">
+                                <p className="text-xs text-secondary-500">{item.label}</p>
+                                <p className="font-semibold truncate">{item.value}</p>
                             </div>
                         </div>
-                    </div>
+                    ))}
+                </div>
 
-                    <div className="rounded-lg border border-secondary-200 bg-white shadow-xs">
-                        <div className="px-3 border-b border-secondary-200">
-                            <h3 className="text-lg font-medium">Cliente</h3>
-                        </div>
-                        <div className="px-6 py-4">
-                            <div className="space-y-4">
-                                <div className="flex items-center gap-3">
-                                    <div className="relative h-10 w-10 rounded-full bg-secondary-200 flex items-center justify-center overflow-hidden">
-                                        <div className="absolute inset-0 flex items-center justify-center bg-gray-200 text-gray-600">
-                                            {allInfo.nameClient
-                                                .split(" ")
-                                                .map((n) => n[0])
-                                                .join("")}
-                                        </div>
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-4">
+                    <div className="space-y-4">
+                        {/* Estado */}
+                        <section className="rounded-xl border border-secondary-200 bg-white shadow-xs p-5">
+                            <h3 className="text-base font-semibold mb-3"><i className="bi bi-arrow-repeat"></i> Cambiar estado</h3>
+                            {nextStates.length > 0
+                                ? pendingState
+                                    ? <div className="flex flex-wrap items-center gap-2">
+                                        <span className="text-sm">¿Cambiar a <b>{pendingState.trad}</b>?</span>
+                                        <button onClick={() => { changeState(pendingState); setPendingState(null) }} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-primary-500 text-white hover:bg-primary-700">Confirmar</button>
+                                        <button onClick={() => setPendingState(null)} className="px-3 py-1.5 text-sm font-semibold rounded-lg bg-secondary-100 text-secondary-700 hover:bg-secondary-200">Volver</button>
                                     </div>
-                                    <div>
-                                        <h3 className="font-medium">{allInfo.nameClient} {allInfo.lastNameClient}</h3>
+                                    : <div className="flex flex-wrap gap-2">
+                                        {nextStates.map(item => {
+                                            const action = StateActions[item.name]
+                                            return (
+                                                <button key={item.name} onClick={() => setPendingState(item)}
+                                                    className={`px-3 py-2 text-sm font-semibold rounded-lg ${action?.style ?? "bg-secondary-100 text-secondary-700 hover:bg-secondary-200"}`}>
+                                                    <i className={`bi ${action?.icon ?? "bi-arrow-right"} me-1`}></i>{action?.label ?? item.trad}
+                                                </button>
+                                            )
+                                        })}
                                     </div>
-                                </div>
+                                : <p className="text-sm text-secondary-500">No hay mas cambios de estado disponibles.</p>}
+                        </section>
 
-                                <div className="h-px bg-secondary-200"></div>
-
-                                <div className="space-y-2">
-
-                                    <div className="flex items-center gap-2">
-                                        <i className="bi bi-telephone-fill"></i>
-                                        <span className="text-sm">{allInfo.phoneNumberClient}</span>
-                                    </div>
-
-                                </div>
-
-
+                        {/* Detalle del servicio */}
+                        <section className="rounded-xl border border-secondary-200 bg-white shadow-xs p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="rounded-lg bg-danger-50 border border-danger-100 p-4">
+                                <h3 className="text-sm font-semibold text-danger-700 mb-1"><i className="bi bi-exclamation-triangle"></i> Falla reportada</h3>
+                                <p className="text-sm whitespace-pre-line">{allInfo.failureDevice}</p>
                             </div>
-                        </div>
+                            <div className="rounded-lg bg-success-50 border border-success-100 p-4">
+                                <h3 className="text-sm font-semibold text-success-700 mb-1"><i className="bi bi-tools"></i> Servicio a realizar</h3>
+                                <p className="text-sm whitespace-pre-line">{allInfo.diagnosticDevice}</p>
+                            </div>
+                        </section>
+
+                        {/* Linea de tiempo */}
+                        <section className="rounded-xl border border-secondary-200 bg-white shadow-xs p-5">
+                            <h3 className="text-base font-semibold mb-4"><i className="bi bi-clock-history"></i> Linea de tiempo</h3>
+                            {stateHistory.length === 0
+                                ? <p className="text-sm text-secondary-500">Sin cambios de estado registrados</p>
+                                : <ol className="relative border-s-2 border-secondary-200 ms-3">
+                                    {stateHistory.map((item, index) => {
+                                        const isLast = index === stateHistory.length - 1
+                                        const info = TreeStates.find(x => x.name === item.code)
+                                        return (
+                                            <li key={`${item.idState}-${index}`} className="mb-6 ms-6 last:mb-0">
+                                                <span className={`absolute -start-3 flex h-6 w-6 items-center justify-center rounded-full ring-4 ring-white ${AssingStateColor(item.code ?? "") ?? "bg-secondary-500 text-white"} ${isLast ? "" : "opacity-70"}`}>
+                                                    <i className={`bi ${isLast ? "bi-record-circle" : "bi-check"} text-xs`}></i>
+                                                </span>
+                                                <h4 className={`text-sm ${isLast ? "font-bold" : "font-medium"}`}>{info?.trad ?? item.name ?? item.code}</h4>
+                                                <time className="text-xs text-secondary-500">{item.date ? DateTime.fromISO(item.date).toLocaleString(DateTime.DATETIME_MED) : ""}</time>
+                                            </li>
+                                        )
+                                    })}
+                                </ol>}
+                        </section>
                     </div>
-                    {
-                        refactionList.data && refactionList.data.length > 0 ?
-                            <div className="rounded-lg border border-secondary-200 bg-white shadow-xs p-2 mt-2">
-                                <div className="px-3 border-b border-secondary-200">
-                                    <h3 className="text-lg font-medium">Refacciones Incluidas</h3>
+
+                    <aside className="space-y-4">
+                        {/* Cliente */}
+                        <section className="rounded-xl border border-secondary-200 bg-white shadow-xs overflow-hidden">
+                            <div className="h-16 bg-linear-to-r from-secondary-200 to-secondary-100"></div>
+                            <div className="px-5 pb-5 -mt-8">
+                                <div className="h-16 w-16 rounded-full bg-primary-500 text-white text-xl font-bold flex items-center justify-center ring-4 ring-white">
+                                    {(allInfo.nameClient ?? "").split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()}
                                 </div>
+                                <h3 className="mt-2 text-lg font-semibold break-words">{allInfo.nameClient} {allInfo.lastNameClient}</h3>
+                                {allInfo.phoneNumberClient
+                                    ? <div className="mt-3 grid grid-cols-2 gap-2">
+                                        <a href={`tel:${allInfo.phoneNumberClient}`} className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary-100 text-primary-600 hover:bg-primary-500 hover:text-white text-sm font-semibold"><i className="bi bi-telephone-fill"></i> Llamar</a>
+                                        <a href={`https://wa.me/52${allInfo.phoneNumberClient}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-success-100 text-success-600 hover:bg-success-500 hover:text-white text-sm font-semibold"><i className="bi bi-whatsapp"></i> WhatsApp</a>
+                                    </div>
+                                    : <p className="mt-2 text-sm text-secondary-500">Sin telefono registrado</p>}
+                                <p className="mt-2 text-sm text-secondary-500">{allInfo.phoneNumberClient}</p>
+                            </div>
+                        </section>
 
-                                <ul className="">
-                                    {
-                                        refactionList.data && refactionList.data.length > 0 ?
-                                            refactionList.data.map((item: RefactionDto, index: number) => (<li key={index} > <i className="bi bi-check"></i> {item.name}</li>))
-                                            : null
-                                    }
-                                </ul>
-
-                            </div> : null
-                    }
+                        {/* Refacciones */}
+                        <section className="rounded-xl border border-secondary-200 bg-white shadow-xs p-5">
+                            <h3 className="text-base font-semibold mb-3"><i className="bi bi-gear-wide-connected"></i> Refacciones</h3>
+                            {refactionList.data && refactionList.data.length > 0
+                                ? <div className="flex flex-wrap gap-2">
+                                    {refactionList.data.map((item: RefactionDto, index: number) => (
+                                        <span key={index} className="px-3 py-1 rounded-full bg-success-100 text-success-700 text-sm"><i className="bi bi-check"></i> {item.name}</span>
+                                    ))}
+                                </div>
+                                : <p className="text-sm text-secondary-500">Sin refacciones agregadas</p>}
+                        </section>
+                    </aside>
                 </div>
             </div>
-
-
         </>)
 }
 

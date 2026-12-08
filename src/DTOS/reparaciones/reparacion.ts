@@ -44,6 +44,7 @@ export interface ReparacionAllDto{
     diagnosticDevice: string,
     budget: number,
     total: string,
+    advancePayment: number | null,
     idEnterprise: number,
     estado: EstadoDto
 }
@@ -54,6 +55,7 @@ export interface EstadoDto{
 }
 export interface ReparacionTicket{
     costoTotal: number,
+    anticipo?: number,
     modeloEquipo: string,
     descripcionFalla: string,
     descripcionReparacion: string,
@@ -106,4 +108,11 @@ export interface ReparacionInputByFiltersForm{
     dateStart: string,
     dateEnd: string,
     typeDateSearch: string
+}
+
+export interface StateHistoryDto{
+    idState: number,
+    code: string | null,
+    name: string | null,
+    date: string | null
 }

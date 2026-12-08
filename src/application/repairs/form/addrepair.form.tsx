@@ -10,34 +10,51 @@ import { ServerResponseDto } from "@avielad/componentspublish/dist/customhooks/D
 import { useForm } from "react-hook-form";
 import { DevicesDto } from "@/application/devices/dtos/devices.dto";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { GroupServiceDto } from "@/application/groupservice/dto/groupservice.dto";
 import { yupResolver } from "@hookform/resolvers/yup";
 
 const schemaValidation = object({
     phoneNumberClient: string()
         .max(10, 'Numero telefonico debe tener 10 digitos')
-        .matches(/^[0-9]+$/, 'Solo numeros estan permitidos'),
+        .matches(/^[0-9]*$/, 'Solo numeros estan permitidos'),
     nameEquip: string(),
     nameClient: string(),
     lastNameClient: string(),
     dateDelivery: string().required("Fecha entrega necesaria"),
-    totalCost: number().min(1,"valor minimo solicitado 1"),
+    totalCost: number().typeError("Valor invalido").min(1, "valor minimo solicitado 1"),
+    advancePayment: number().typeError("Valor invalido").min(0, "El anticipo no puede ser negativo")
+        .test("max-total", "El anticipo no puede superar el costo total", function (value) {
+            return (value ?? 0) <= (Number(this.parent.totalCost) || 0)
+        }),
     failureDescription: string().required("Informacion necesaria"),
     repairDescription: string().required("Informacion necesaria"),
-    idEquip: number(),
+    idEquip: number().min(1, "Selecciona un equipo"),
     idGroupService: number(),
     idParentRepair: number().nullable()
 })
 
+const steps = [
+    { title: "Equipo", fields: ["idEquip", "idGroupService"] },
+    { title: "Reparacion", fields: ["failureDescription", "repairDescription", "dateDelivery"] },
+    { title: "Costo", fields: ["totalCost", "advancePayment"] },
+    { title: "Cliente", fields: ["nameClient", "lastNameClient", "phoneNumberClient"] }
+] as const
+
+const inputClass = "bg-secondary-50 border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
+
 const Add = (params: { close: Function, toast: (params: ServerResponseDto) => void }) => {
+    const router = useRouter()
     const { data: DataEquipos } = useSWR<Array<DevicesDto>>('/api/equipos/popular', fetcher)
     const dataGroupService = useSWR('/api/group_service', fetcher)
 
+    const [step, setStep] = useState<number>(0)
+    const [saving, setSaving] = useState<boolean>(false)
     const [FilterEquipos, setFilterEquipos] = useState<Array<DevicesDto>>()
     const [queryFilter, setQueryFilter] = useState<string>("")
     const [onFocusFilter, setOnFocusFilter] = useState<boolean>(false)
 
-    const { register, handleSubmit, setValue, formState: { errors } } =
+    const { register, handleSubmit, setValue, trigger, watch, formState: { errors } } =
         useForm({
             resolver: yupResolver(schemaValidation),
             defaultValues: {
@@ -47,6 +64,7 @@ const Add = (params: { close: Function, toast: (params: ServerResponseDto) => vo
                 phoneNumberClient: "",
                 dateDelivery: "",
                 totalCost: 0,
+                advancePayment: 0,
                 failureDescription: "",
                 repairDescription: "",
                 idEquip: 0,
@@ -54,174 +72,172 @@ const Add = (params: { close: Function, toast: (params: ServerResponseDto) => vo
                 idParentRepair: null
             }
         })
+
+    const nameEquip = watch("nameEquip")
+    const totalCost = Number(watch("totalCost")) || 0
+    const advancePayment = Number(watch("advancePayment")) || 0
+
     useEffect(() => {
-        if (queryFilter !== "")
-            setFilterEquipos(
-                DataEquipos?.filter(x =>
-                    x.company?.toLocaleLowerCase().includes(queryFilter.toLocaleLowerCase()) ||
-                    x.brand?.toLocaleLowerCase().includes(queryFilter.toLocaleLowerCase()) ||
-                    x.technicalModel?.toLocaleLowerCase().includes(queryFilter.toLocaleLowerCase()) ||
-                    x.popularModel?.toLocaleLowerCase().includes(queryFilter.toLocaleLowerCase())
-                ))
-        if (DataEquipos && queryFilter === "")
-            setFilterEquipos(DataEquipos?.slice(0, 10))
+        if (!DataEquipos) return
+        const words = queryFilter.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+        if (words.length === 0) {
+            setFilterEquipos(DataEquipos.slice(0, 10))
+            return
+        }
+        setFilterEquipos(
+            DataEquipos.filter(x => {
+                const text = `${x.company ?? ""} ${x.brand ?? ""} ${x.technicalModel ?? ""} ${x.popularModel ?? ""}`.toLocaleLowerCase()
+                return words.every(w => text.includes(w))
+            }).slice(0, 30))
     }, [queryFilter, DataEquipos])
 
     const SelectDeviceFilter = (idEquip: number, nameEquip: string) => {
-        setValue("idEquip", idEquip)
+        setValue("idEquip", idEquip, { shouldValidate: true })
         setValue("nameEquip", nameEquip)
+        setQueryFilter(nameEquip)
     }
+
+    const next = async () => {
+        if (await trigger(steps[step].fields as any)) setStep(step + 1)
+    }
+
     const submitAdd = async (values: any) => {
-        
-        postFetcher('/api/reparaciones/first', values).then((data) => {
+        setSaving(true)
+        try {
+            const data = await postFetcher('/api/reparaciones/first', values)
             params.toast({ Message: data.message, Succedded: data.succedded })
             if (data.succedded) {
                 params.close()
+                if (data.uuid) router.push(`/dashboard/reparaciones/details/${data.uuid}`)
             }
-        }).catch((e) => {
-
-        })
+        } catch (e) {
+            params.toast({ Message: "No se pudo agregar la reparacion", Succedded: false })
+        } finally {
+            setSaving(false)
+        }
     }
 
-    return (<>
-        <div className="">
-        {
-            <form onSubmit={handleSubmit(submitAdd)} className="container px-6 mx-auto " >
-                <BarBanner title={{ message: `Reparacion`, icon: "bi bi-wrench-adjustable" }}></BarBanner>
-                <div className="rounded-lg ">
-                    <div className="grid grid-cols-2 gap-2">
+    const error = (name: keyof typeof errors) => errors[name]
+        ? <span className="text-danger-700 text-sm"> {errors[name]?.message as string}</span> : null
 
-                        <label className="block text-sm">
-                            <span className="text-secondary-700">Seleccionar Dispositivo</span>
+    return (
+        <form onSubmit={handleSubmit(submitAdd)} onKeyDown={(e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) e.preventDefault() }} className="w-full px-2 sm:px-6">
+            <BarBanner title={{ message: `Reparacion`, icon: "bi bi-wrench-adjustable" }}></BarBanner>
+
+            <ol className="flex items-center justify-between my-3 text-sm">
+                {steps.map((item, index) => (
+                    <li key={item.title} className={`flex-1 text-center border-b-4 pb-1 text-xs sm:text-sm ${index === step ? "border-primary-500 text-primary-700 font-bold" : index < step ? "border-primary-300 text-secondary-700" : "border-secondary-200 text-secondary-400"}`}>
+                        {index + 1}. {item.title}
+                    </li>
+                ))}
+            </ol>
+
+            <div className="rounded-lg space-y-4 min-h-64">
+                <div className={step === 0 ? "space-y-3" : "hidden"}>
+                    <label className="block text-sm">
+                        <span className="text-secondary-700">Buscar equipo</span>
+                        <div className="relative">
                             <input
-                                className="border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                                type='text'
-                                autoComplete='off'
-                                {...register("nameEquip")}
-                                onChange={(e) => setQueryFilter(e.target.value)}
+                                className={inputClass}
+                                type="text"
+                                autoComplete="off"
+                                placeholder="Marca, modelo..."
+                                value={nameEquip}
+                                onChange={(e) => {
+                                    setValue("nameEquip", e.target.value)
+                                    setValue("idEquip", 0)
+                                    setQueryFilter(e.target.value)
+                                }}
                                 onFocus={() => setOnFocusFilter(true)}
                                 onBlur={() => setOnFocusFilter(false)}
-                            ></input>
-
-                            <div className={`${onFocusFilter ? "" : "hidden"} absolute`}>
-                                <ul
-                                    className="relative bg-white border border-secondary-300 text-black text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 "
-                                >
-                                    {
-                                        FilterEquipos?.map((item: DevicesDto, index: number) => (
-                                            <li key={index} value={item.id}
-                                                className='hover:bg-primary-500 rounded-md py-2 px-1'
-                                                onMouseDown={() => SelectDeviceFilter(item.id, item.brand + " " + item.popularModel)}>{item.company} {item.brand} {item.popularModel}</li>
-                                        ))
-                                    }
+                            />
+                            {onFocusFilter && (
+                                <ul className="absolute z-10 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-secondary-300 text-black text-sm rounded-lg shadow-lg">
+                                    {FilterEquipos?.length ? FilterEquipos.map((item: DevicesDto) => (
+                                        <li key={item.id}
+                                            className="hover:bg-primary-500 hover:text-white cursor-pointer py-2 px-2"
+                                            onMouseDown={() => SelectDeviceFilter(item.id, `${item.brand} ${item.popularModel}`)}>
+                                            {item.company} {item.brand} {item.popularModel}
+                                        </li>
+                                    )) : <li className="py-2 px-2 text-secondary-500">Sin resultados</li>}
                                 </ul>
-                            </div>
-                            {errors.idEquip ? <span className="text-danger-700"> {errors.idEquip.message}</span> : null}
-
-                        </label>
-
-                        <label className="block text-sm ">
-                            <span className="text-secondary-700">Tipo Diagnostico</span>
-                            <select {...register("idGroupService")}
-                                className="border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5 "
-                            >
-                                <option value="">Seleccionar...</option>
-                                {
-                                    dataGroupService.data?.map((item: GroupServiceDto, index: number) => (
-                                        <option key={index} value={item.id} className=''>{item.name}</option>
-                                    ))
-                                }
-                            </select>
-                            {errors.idEquip ? <span className="text-danger-700"> {errors.idEquip.message}</span> : null}
-
-                        </label>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-1">
-                        <label className="">
-                            <span className="text-secondary-700 ">Nombre</span>
-                            <input
-                                {...register("nameClient")}
-                                className="bg-secondary-50 border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                            ></input>
-                        </label>
-
-                        <label className="">
-                            <span className="text-secondary-700 ">Apellido</span>
-                            <input
-                                {...register("lastNameClient")}
-                                className="bg-secondary-50 border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                            ></input>
-                        </label>
-
-                    </div>
-                    <div className="grid grid-cols-2 gap-1">
-                        <label className="">
-                            <span className="text-secondary-700">Telefono</span>
-                            <input
-                                {...register("phoneNumberClient")}
-                                className="bg-secondary-50 border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                            ></input>
-                            {errors.phoneNumberClient ? <span className="text-danger-700"> {errors.phoneNumberClient.message}</span> : null}
-
-                        </label>
-
-                        <label className="">
-                            <span className="text-secondary-700">Fecha Entrega</span>
-                            <input
-                                className="bg-secondary-50 border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                                type="date"
-                                {...register("dateDelivery")}
-                            ></input>
-                            {errors.dateDelivery ? <span className="text-danger-700"> {errors.dateDelivery.message}</span> : null}
-
-                        </label>
-
-                    </div>
-
-                    <label className="block text-sm">
-                        <span className="text-secondary-700 ">Descripcion Falla</span>
-                        <textarea
-                            //name="name"
-                            {...register("failureDescription")}
-                            rows={6}
-                            className="border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                        ></textarea>
-                        {errors.failureDescription ? <span className="text-danger-700"> {errors.failureDescription.message}</span> : null}
-
+                            )}
+                        </div>
+                        {error("idEquip")}
                     </label>
 
                     <label className="block text-sm">
-                        <span className="text-secondary-700 ">Descripcion Falla</span>
-                        <textarea
-                            //name="name"
-                            {...register("repairDescription")}
-                            rows={6}
-                            className="border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                        ></textarea>
-                        {errors.repairDescription ? <span className="text-danger-700"> {errors.repairDescription.message}</span> : null}
-
+                        <span className="text-secondary-700">Tipo Diagnostico</span>
+                        <select {...register("idGroupService")} className={inputClass}>
+                            <option value="">Seleccionar...</option>
+                            {dataGroupService.data?.map((item: GroupServiceDto) => (
+                                <option key={item.id} value={item.id}>{item.name}</option>
+                            ))}
+                        </select>
                     </label>
+                </div>
 
+                <div className={step === 1 ? "space-y-3" : "hidden"}>
+                    <label className="block text-sm">
+                        <span className="text-secondary-700">Descripcion Falla</span>
+                        <textarea {...register("failureDescription")} rows={5} className={inputClass}></textarea>
+                        {error("failureDescription")}
+                    </label>
+                    <label className="block text-sm">
+                        <span className="text-secondary-700">Descripcion Reparacion</span>
+                        <textarea {...register("repairDescription")} rows={5} className={inputClass}></textarea>
+                        {error("repairDescription")}
+                    </label>
+                    <label className="block text-sm">
+                        <span className="text-secondary-700">Fecha Entrega</span>
+                        <input type="date" {...register("dateDelivery")} className={inputClass} />
+                        {error("dateDelivery")}
+                    </label>
+                </div>
+
+                <div className={step === 2 ? "space-y-3" : "hidden"}>
                     <label className="block text-sm">
                         <span className="text-secondary-700">Costo Total</span>
-                        <input
-                            {...register("totalCost")}
-                            className={`shadow-sm appearance-none border rounded-sm w-full py-2 px-3 text-secondary-700 leading-tight focus:outline-hidden focus:shadow-outline`}
-                        ></input>
-                        {errors.totalCost ? <span className="text-danger-700"> {errors.totalCost.message}</span> : null}
+                        <input type="number" min={0} step="any" {...register("totalCost")} className={inputClass} />
+                        {error("totalCost")}
                     </label>
-                    <div className="flex items-center justify-between sm:justify-between mt-2">
-                        <button type="submit" className="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline">Agregar</button>
-                        <button type="button" className="bg-danger-500 hover:bg-danger-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline" onClick={() => params.close()}>Cancelar</button>
-                    </div>
+                    <label className="block text-sm">
+                        <span className="text-secondary-700">Anticipo</span>
+                        <input type="number" min={0} step="any" {...register("advancePayment")} className={inputClass} />
+                        {error("advancePayment")}
+                    </label>
+                    <p className="text-sm text-secondary-700">Restante: <b>${Math.max(totalCost - advancePayment, 0).toFixed(2)}</b></p>
                 </div>
-            </form>
-            
-        }
-        </div>
-    </>)
 
+                <div className={step === 3 ? "space-y-3" : "hidden"}>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label className="block text-sm">
+                            <span className="text-secondary-700">Nombre</span>
+                            <input {...register("nameClient")} className={inputClass} />
+                        </label>
+                        <label className="block text-sm">
+                            <span className="text-secondary-700">Apellido</span>
+                            <input {...register("lastNameClient")} className={inputClass} />
+                        </label>
+                    </div>
+                    <label className="block text-sm">
+                        <span className="text-secondary-700">Telefono</span>
+                        <input {...register("phoneNumberClient")} className={inputClass} />
+                        {error("phoneNumberClient")}
+                    </label>
+                </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between mt-4 pb-2">
+                <button type="button" className="bg-danger-500 hover:bg-danger-700 text-white font-bold py-2 px-4 rounded-sm" onClick={() => params.close()}>Cancelar</button>
+                <div className="flex gap-2 justify-between sm:justify-end">
+                    {step > 0 && <button type="button" className="bg-secondary-500 hover:bg-secondary-700 text-white font-bold py-2 px-4 rounded-sm" onClick={() => setStep(step - 1)}>Anterior</button>}
+                    {step < steps.length - 1
+                        ? <button key="next" type="button" className="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded-sm" onClick={next}>Siguiente</button>
+                        : <button key="submit" type="submit" disabled={saving} className="bg-primary-500 hover:bg-primary-700 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-sm">Agregar</button>}
+                </div>
+            </div>
+        </form>
+    )
 }
 export default Add
-

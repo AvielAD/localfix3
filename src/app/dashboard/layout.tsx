@@ -55,7 +55,7 @@ export default function Dashboard({ children, }: { children: React.ReactNode }) 
         <Promocional ref={contentRef}></Promocional>
       </div>
       <Modal show={showModalRepair} close={() => setActionModalRepair()} styles='p-2'>
-        <div className='overflow-y-scroll h-[400] '>
+        <div className='overflow-y-auto max-h-[90vh] w-[94vw] sm:w-[34rem] md:w-[42rem] lg:w-[52rem] xl:w-[60rem] 2xl:w-[68rem] max-w-full'>
           <FormRepairNew toast={Toast1.changeToast} close={() => setActionModalRepair()}></FormRepairNew>
         </div>
       </Modal>
