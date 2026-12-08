@@ -78,7 +78,9 @@ const Details = (props: { params: DetailsProps }) => {
         }
     }
     const advance = Number(allInfo.advancePayment) || 0
-    const nextStates = (TreeState?.value ?? []).map(n => TreeStates.find(x => x.name == n)).filter((x): x is TreeDto => !!x)
+    // las transiciones dependen del estado real aunque el estado mostrado sea cancelado
+    const flowState = TreeStates.find(x => x.name == (allInfo.realState?.nombre ?? allInfo.estado?.nombre))
+    const nextStates = (flowState?.value ?? []).map(n => TreeStates.find(x => x.name == n)).filter((x): x is TreeDto => !!x)
 
     return (
         <>
@@ -117,6 +119,7 @@ const Details = (props: { params: DetailsProps }) => {
                         <div className="min-w-0">
                             <p className="text-xs uppercase tracking-wide opacity-80"><i className="bi bi-wrench-adjustable"></i> Reparacion</p>
                             <h1 className="text-2xl font-bold truncate">{allInfo.brand} {allInfo.model}</h1>
+                            {allInfo.isCancelled && <p className="text-xs mt-1 opacity-90">Reparacion cancelada · estado actual: {TreeStates.find(x => x.name == allInfo.realState?.nombre)?.trad ?? allInfo.realState?.nombre}</p>}
                             <span className={`inline-block mt-2 px-3 py-1 rounded-full text-xs font-semibold ${AssingStateColor(allInfo.estado.nombre)}`}>{TreeState?.trad ?? allInfo.estado.nombre}</span>
                         </div>
                         <div className="flex gap-2">

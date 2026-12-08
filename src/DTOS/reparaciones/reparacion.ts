@@ -45,6 +45,8 @@ export interface ReparacionAllDto{
     budget: number,
     total: string,
     advancePayment: number | null,
+    isCancelled?: boolean,
+    realState?: EstadoDto | null,
     idEnterprise: number,
     estado: EstadoDto
 }
