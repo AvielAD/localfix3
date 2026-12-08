@@ -126,7 +126,7 @@ const Add = (params: { close: Function, toast: (params: ServerResponseDto) => vo
 
             <ol className="flex items-center justify-between my-3 text-sm">
                 {steps.map((item, index) => (
-                    <li key={item.title} className={`flex-1 text-center border-b-4 pb-1 text-xs sm:text-sm ${index === step ? "border-primary-500 text-primary-700 font-bold" : index < step ? "border-primary-300 text-secondary-700" : "border-secondary-200 text-secondary-400"}`}>
+                    <li key={item.title} onClick={() => index < step && setStep(index)} className={`${index < step ? "cursor-pointer" : ""} flex-1 text-center border-b-4 pb-1 text-xs sm:text-sm ${index === step ? "border-primary-500 text-primary-700 font-bold" : index < step ? "border-primary-300 text-secondary-700" : "border-secondary-200 text-secondary-400"}`}>
                         {index + 1}. {item.title}
                     </li>
                 ))}
@@ -228,14 +228,21 @@ const Add = (params: { close: Function, toast: (params: ServerResponseDto) => vo
                 </div>
             </div>
 
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between mt-4 pb-2">
-                <button type="button" className="bg-danger-500 hover:bg-danger-700 text-white font-bold py-2 px-4 rounded-sm" onClick={() => params.close()}>Cancelar</button>
-                <div className="flex gap-2 justify-between sm:justify-end">
-                    {step > 0 && <button type="button" className="bg-secondary-500 hover:bg-secondary-700 text-white font-bold py-2 px-4 rounded-sm" onClick={() => setStep(step - 1)}>Anterior</button>}
-                    {step < steps.length - 1
-                        ? <button key="next" type="button" className="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded-sm" onClick={next}>Siguiente</button>
-                        : <button key="submit" type="submit" disabled={saving} className="bg-primary-500 hover:bg-primary-700 disabled:opacity-50 text-white font-bold py-2 px-4 rounded-sm">Agregar</button>}
-                </div>
+            <div className="flex items-center justify-between gap-3 mt-4 pt-3 pb-2 border-t border-secondary-200">
+                <button type="button" onClick={() => setStep(step - 1)}
+                    className={`${step === 0 ? "invisible" : ""} flex items-center gap-2 px-4 py-2 rounded-lg border border-secondary-300 text-secondary-700 font-semibold hover:bg-secondary-100`}>
+                    <i className="bi bi-arrow-left"></i> <span className="hidden sm:inline">Anterior</span>
+                </button>
+                <span className="text-xs sm:text-sm text-secondary-500">Paso {step + 1} de {steps.length}</span>
+                {step < steps.length - 1
+                    ? <button key="next" type="button" onClick={next}
+                        className="flex items-center gap-2 px-6 py-2 rounded-lg bg-primary-500 hover:bg-primary-700 text-white font-bold shadow-xs">
+                        Siguiente <i className="bi bi-arrow-right"></i>
+                    </button>
+                    : <button key="submit" type="submit" disabled={saving}
+                        className="flex items-center gap-2 px-6 py-2 rounded-lg bg-success-500 hover:bg-success-700 disabled:opacity-50 text-white font-bold shadow-xs">
+                        <i className="bi bi-check-lg"></i> Agregar
+                    </button>}
             </div>
         </form>
     )

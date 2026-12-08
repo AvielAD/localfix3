@@ -34,6 +34,7 @@ const Details = (props: { params: DetailsProps }) => {
     const refactionList = useSWR(`/api/reparaciones/${uuid}/refaction`, fetcher)
     const statesData = useSWR<Array<StateHistoryDto>>(`/api/reparaciones/${uuid}/state`, fetcher)
     const empresaData = useSWR(`/api/empresa`, fetcher)
+    const [copied, setCopied] = useState(false)
     const [pendingState, setPendingState] = useState<TreeDto | null>(null)
     const { toast, changeToast } = useToast()
 
@@ -66,6 +67,15 @@ const Details = (props: { params: DetailsProps }) => {
     }
     if (reparacionDetail.data) {
         TreeState = TreeStates.find(x => x.name == allInfo.estado.nombre)
+    }
+    const copyPhone = async () => {
+        try {
+            await navigator.clipboard.writeText(allInfo.phoneNumberClient)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+        } catch {
+            changeToast({ Message: "No se pudo copiar el numero", Succedded: false })
+        }
     }
     const advance = Number(allInfo.advancePayment) || 0
     const nextStates = (TreeState?.value ?? []).map(n => TreeStates.find(x => x.name == n)).filter((x): x is TreeDto => !!x)
@@ -213,7 +223,7 @@ const Details = (props: { params: DetailsProps }) => {
                                 <h3 className="mt-2 text-lg font-semibold break-words">{allInfo.nameClient} {allInfo.lastNameClient}</h3>
                                 {allInfo.phoneNumberClient
                                     ? <div className="mt-3 grid grid-cols-2 gap-2">
-                                        <a href={`tel:${allInfo.phoneNumberClient}`} className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary-100 text-primary-600 hover:bg-primary-500 hover:text-white text-sm font-semibold"><i className="bi bi-telephone-fill"></i> Llamar</a>
+                                        <button type="button" onClick={copyPhone} className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-primary-100 text-primary-600 hover:bg-primary-500 hover:text-white text-sm font-semibold"><i className={`bi ${copied ? "bi-check2" : "bi-clipboard"}`}></i> {copied ? "Copiado" : "Copiar"}</button>
                                         <a href={`https://wa.me/52${allInfo.phoneNumberClient}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-success-100 text-success-600 hover:bg-success-500 hover:text-white text-sm font-semibold"><i className="bi bi-whatsapp"></i> WhatsApp</a>
                                     </div>
                                     : <p className="mt-2 text-sm text-secondary-500">Sin telefono registrado</p>}
