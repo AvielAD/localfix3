@@ -17,8 +17,8 @@ import { RefactionDto } from "@/application/repairs/dto/repair.dto"
 
 const StateActions: Record<string, { label: string, icon: string, style: string }> = {
     START: { label: "Iniciar", icon: "bi-play-fill", style: "bg-theme2-100 text-theme2-700 hover:bg-theme2-600 hover:text-white" },
-    PAUSE: { label: "Pausar", icon: "bi-pause-fill", style: "bg-theme5-100 text-theme5-700 hover:bg-theme5-600 hover:text-white" },
-    DONE: { label: "Marcar terminada", icon: "bi-check2-circle", style: "bg-theme6-100 text-theme6-700 hover:bg-theme6-600 hover:text-white" },
+    PAUSE: { label: "Pausar", icon: "bi-pause-fill", style: "bg-warning-100 text-warning-700 hover:bg-warning-600 hover:text-white" },
+    DONE: { label: "Marcar terminada", icon: "bi-check2-circle", style: "bg-success-100 text-success-700 hover:bg-success-600 hover:text-white" },
     DELIVERED: { label: "Entregar", icon: "bi-box-seam", style: "bg-primary-100 text-primary-700 hover:bg-primary-600 hover:text-white" },
     CANCEL: { label: "Cancelar", icon: "bi-x-circle", style: "bg-danger-100 text-danger-700 hover:bg-danger-600 hover:text-white" },
 }
@@ -136,7 +136,7 @@ const Details = (props: { params: DetailsProps }) => {
                 </div>
 
                 {/* Indicadores */}
-                <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
                     {[
                         { icon: "bi-calendar-check", label: "Recepcion", value: FormatMedDate(allInfo.dateReception) },
                         { icon: "bi-calendar-event", label: "Entrega", value: FormatMedDate(allInfo.dateDelivery) },
