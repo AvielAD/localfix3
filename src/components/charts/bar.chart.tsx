@@ -21,9 +21,11 @@ const VerticalBarChart = (params:{title: string, labels: Array<string>, data: Ar
       {
         label: params.title,
         data: params.data,
-        backgroundColor: "rgba(75, 192, 192, 0.6)",
-        borderColor: "rgba(75, 192, 192, 1)",
+        backgroundColor: "rgba(59, 130, 246, 0.7)",
+        borderColor: "rgba(59, 130, 246, 1)",
         borderWidth: 1,
+        borderRadius: 6,
+        maxBarThickness: 48,
       },
     ],
   };
@@ -33,25 +35,28 @@ const VerticalBarChart = (params:{title: string, labels: Array<string>, data: Ar
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        position: "top",
+        display: false,
       },
       title: {
-        display: true,
-        text: "Estadisticas",
+        display: false,
       },
     },
     scales: {
       y: {
-        ticks:{
-          stepSize: 50
+        ticks: {
+          precision: 0,
+          maxTicksLimit: 5,
         },
-        min:0,
-        max:150
+        beginAtZero: true,
+      },
+      x: {
+        grid: { display: false },
+        ticks: { maxRotation: 0, autoSkip: true },
       },
     },
   };
 
-  return <Bar data={data} options={options} />;
+  return <Bar data={data} options={options} role="img" aria-label={`${params.title} por servicio`} />;
 };
 
 export default VerticalBarChart;

@@ -1,7 +1,6 @@
 'use client'
 import { number, object, string } from 'yup';
-import { postFetcher, fetcher } from '@/Utilities/FetchHelper/Fetch.helper'
-import { BarBanner, SkeletonTable, Toast } from "@avielad/componentspublish";
+import { postFetcher } from '@/Utilities/FetchHelper/Fetch.helper'
 import { ServerResponseDto } from "@avielad/componentspublish/dist/customhooks/Dtos/ServerResponse.dto";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -17,18 +16,23 @@ const schemaValidation = object({
     budgetCost: number()
 })
 
+const inputClass = "bg-secondary-50 border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
+
 const Add = (params: { close: Function, toast: (params: ServerResponseDto) => void, fill: InputFill }) => {
 
-    const { register, handleSubmit, setValue, formState: { errors } } =
-        useForm({ resolver: yupResolver(schemaValidation,), defaultValues: { budgetCost: 0 } })
+    const { register, handleSubmit, reset, formState: { errors, isSubmitting } } =
+        useForm({ resolver: yupResolver(schemaValidation), defaultValues: { budgetCost: 0 } })
 
     useEffect(() => {
-        setValue("failureDescription", "" + params.fill.nameDiagnostic)
-        setValue("repairDescription", "" + params.fill.repairDescription)
-        setValue("budgetCost", params.fill.totalCost)
-    })
+        reset({
+            failureDescription: "" + params.fill.nameDiagnostic,
+            repairDescription: "" + params.fill.repairDescription,
+            budgetCost: params.fill.totalCost
+        })
+    }, [params.fill])
+
     const submitAdd = async (values: any) => {
-        postFetcher('/api/diagnosticos/', {
+        await postFetcher('/api/diagnosticos/', {
             ...values,
             idEquip: params.fill.idEquip,
             idGroupService: params.fill.idDiagnostic
@@ -37,62 +41,47 @@ const Add = (params: { close: Function, toast: (params: ServerResponseDto) => vo
             if (data.succeeded) {
                 params.close()
             }
-        }).catch((e) => {
-
+        }).catch(() => {
+            params.toast({ Message: "No se pudo registrar el diagnóstico", Succedded: false })
         })
     }
 
-    return (<>
-        <div className="">
-            <form onSubmit={handleSubmit(submitAdd)} className="container px-6 mx-auto grid ">
-                <BarBanner title={{ message: `Diagnostico`, icon: "bi bi-clipboard2-pulse-fill" }}></BarBanner>
-                <div className="px-4 py-1 mb-8 bg-white rounded-lg shadow-md ">
-                    <label className="block text-sm">
-                        <span className="text-secondary-700 text-2xl">Dispositivo: {params.fill.nameEquip}</span>
-                    </label>
-
-                    <div className='grid grid-cols-2 mt-2 gap-2'>
-                        <label className="block text-sm">
-                            <span className="text-secondary-700 ">Costo Presupuesto</span>
-                            <input
-                                //name="name"
-                                {...register("budgetCost")}
-                                className=" border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                            ></input>
-                            {errors.budgetCost ? <span className="text-danger-700"> {errors.budgetCost.message}</span> : null}
-                        </label>
-                    </div>
-                    <label className="block text-sm">
-                        <span className="text-secondary-700 ">Descripcion Falla</span>
-                        <textarea
-                            //name="name"
-                            {...register("failureDescription")}
-                            rows={6}
-                            className="border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                        ></textarea>
-
-                    </label>
-
-                    <label className="block text-sm">
-                        <span className="text-secondary-700 ">Descripcion Falla</span>
-                        <textarea
-                            //name="name"
-                            {...register("repairDescription")}
-                            rows={6}
-                            className="border border-secondary-300 text-secondary-900 text-sm rounded-lg focus:ring-primary-500 focus:border-primary-500 block w-full p-2.5"
-                        ></textarea>
-                    </label>
-
+    return (
+        <form onSubmit={handleSubmit(submitAdd)} className="p-2 space-y-4">
+            <header className="flex items-center gap-3 border-b border-secondary-300 pb-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary-200 text-secondary-500">
+                    <i className="bi bi-clipboard2-pulse-fill text-xl"></i>
+                </span>
+                <div className="min-w-0">
+                    <h3 className="text-lg font-semibold leading-tight">Nuevo diagnóstico</h3>
+                    <p className="text-sm text-secondary-500 truncate">{params.fill.nameEquip}</p>
                 </div>
+            </header>
 
-                <div className="flex items-center justify-between sm:justify-between ">
-                    <button type="submit" className="bg-primary-500 hover:bg-primary-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline">Agregar</button>
-                    <button type="button" className="bg-danger-500 hover:bg-danger-700 text-white font-bold py-2 px-4 rounded-sm focus:outline-hidden focus:shadow-outline" onClick={() => params.close()}>Cancelar</button>
-                </div>
-            </form>
-        </div>
-    </>)
+            <label className="block text-sm">
+                <span className="text-secondary-700">Costo del presupuesto (MXN)</span>
+                <input {...register("budgetCost")} inputMode="decimal" className={inputClass} />
+                {errors.budgetCost && <span className="text-danger-700 text-xs">{errors.budgetCost.message}</span>}
+            </label>
+
+            <label className="block text-sm">
+                <span className="text-secondary-700">Descripción de la falla</span>
+                <textarea {...register("failureDescription")} rows={3} className={inputClass}></textarea>
+            </label>
+
+            <label className="block text-sm">
+                <span className="text-secondary-700">Reparación / Instalación</span>
+                <textarea {...register("repairDescription")} rows={3} className={inputClass}></textarea>
+            </label>
+
+            <div className="flex justify-end gap-2 border-t border-secondary-300 pt-3">
+                <button type="button" onClick={() => params.close()} className="rounded-lg border border-secondary-300 px-4 py-2 text-sm font-medium text-secondary-700 hover:bg-secondary-200">Cancelar</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:opacity-60">
+                    {isSubmitting ? "Guardando..." : "Registrar diagnóstico"}
+                </button>
+            </div>
+        </form>
+    )
 }
 
 export default Add
-

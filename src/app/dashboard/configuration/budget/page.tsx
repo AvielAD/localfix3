@@ -15,14 +15,18 @@ const Reparaciones = () => {
     const [filters, setFilters] = useState({ name: "" })
     const [showModalRepair, setShowModalRepair] = useState(false)
     const [showModalDiag, setShowModalDiag] = useState(false)
+    const [loading, setLoading] = useState(false)
+    const [searched, setSearched] = useState(false)
     const Toast1 = useToast();
 
     useEffect(() => {
 
         if (filters.name !== "") {
-            postFetcher(`/api/budget/byfilters`, { title: filters.name }).then((data) => {
-                setHistory(data)
-            })
+            setLoading(true)
+            postFetcher(`/api/budget/byfilters`, { title: filters.name })
+                .then((data) => setHistory(Array.isArray(data) ? data : []))
+                .catch(() => setHistory([]))
+                .finally(() => { setLoading(false); setSearched(true) })
         }
     }, [filters])
 
@@ -44,13 +48,13 @@ const Reparaciones = () => {
             <Toast Show={Toast1.toast.show} ServerMessage={Toast1.toast.response}></Toast>
 
             <Modal show={showModalRepair} close={() => setActionModalRepair()} styles='p-2'>
-                <div className='overflow-y-scroll h-[400] '>
+                <div className='max-h-[80vh] overflow-y-auto'>
                     <FormRepairNew fill={fillData} toast={Toast1.changeToast} close={() => setActionModalRepair()}></FormRepairNew>
                 </div>
             </Modal>
 
             <Modal show={showModalDiag} close={() => setActionModalDiag()}>
-                <div className='overflow-y-scroll h-[400] '>
+                <div className='max-h-[80vh] overflow-y-auto'>
 
                     <FormDiagnosticNew fill={fillData} toast={Toast1.changeToast} close={() => setActionModalDiag()}></FormDiagnosticNew>
                 </div>
@@ -58,10 +62,25 @@ const Reparaciones = () => {
             <BarBanner title={{ message: "Panel Presupuestos", icon: "bi bi-calculator-fill" }}>
                 <FormFilters setValues={setFilters}></FormFilters>
             </BarBanner>
-            <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-3 gap-4'>
+            {loading && (
+                <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4'>
+                    {[0, 1, 2].map(i => <div key={i} className='h-52 rounded-xl bg-secondary-200 animate-pulse'></div>)}
+                </div>
+            )}
+            {!loading && history.length === 0 && (
+                <div className='mt-10 flex flex-col items-center gap-2 text-center text-secondary-500'>
+                    <i className={`bi ${searched ? 'bi-emoji-frown' : 'bi-search'} text-4xl`}></i>
+                    <p className='font-medium'>{searched ? 'No se encontraron presupuestos' : 'Busca un presupuesto'}</p>
+                    <p className='text-sm'>{searched ? 'Prueba con otro término de búsqueda.' : 'Escribe el título o equipo para ver los precios disponibles.'}</p>
+                </div>
+            )}
+            {!loading && history.length > 0 && (
+                <p className='mt-4 mb-2 text-sm text-secondary-500'>{history.length} resultado{history.length === 1 ? '' : 's'} para &quot;{filters.name}&quot;</p>
+            )}
+            <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'>
                 {
-                    history.map((item: BudgetDto, index: number) =>
-                    (<CardPricing key={index}
+                    (loading ? [] : history).map((item: BudgetDto) =>
+                    (<CardPricing key={item.id}
                         element={{
                             Title: item.equip.nombre,
                             Subtitle: item.title,
