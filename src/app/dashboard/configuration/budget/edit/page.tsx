@@ -6,6 +6,8 @@ import FormFilters from '@/application/devices/forms/devicepublic.form'
 import { BudgetDto, BudgetInputFill, BudgetUpdateDto } from '@/application/budget/dtos/budget.dto'
 import TableBudget from '@/application/budget/tables/budget.table'
 import FormBudget from '@/application/budget/forms/budgetfill.form'
+import Pagination from '@/components/pagination/pagination'
+import { AsPaged, EmptyPaged, PagedDto } from '@/DTOS/pagination/paged.dto'
 import { useRouter } from 'next/navigation'
 
 
@@ -16,7 +18,8 @@ export interface InfoModalDevice {
 
 const Reparaciones = () => {
     const [showModalDevice, setShowModalDevice] = useState({ show: false, info: null } as InfoModalDevice)
-    const [history, setHistory] = useState([] as Array<BudgetDto>)
+    const [paged, setPaged] = useState<PagedDto<BudgetDto>>(EmptyPaged())
+    const [page, setPage] = useState(1)
     const [filters, setFilters] = useState({ name: "" })
     const Toast1 = useToast();
     const router = useRouter()
@@ -24,11 +27,11 @@ const Reparaciones = () => {
     useEffect(() => {
 
         if (filters.name !== "") {
-            postFetcher(`/api/budget/byfilters`, { title: filters.name }).then((data) => {
-                setHistory(data)
+            postFetcher(`/api/budget/byfilters?page=${page}`, { title: filters.name }).then((data) => {
+                setPaged(AsPaged<BudgetDto>(data))
             })
         }
-    }, [filters])
+    }, [filters, page])
 
     const OpenModal = (item: BudgetDto) => {
         setShowModalDevice({ 
@@ -66,10 +69,11 @@ const Reparaciones = () => {
             </Modal>
 
             <BarBanner title={{ message: "Panel Presupuestos", icon: "bi bi-calculator-fill" }} button={ActionButton} buttonback={{ action: () => router.back() }}>
-                <FormFilters setValues={setFilters}></FormFilters>
+                <FormFilters setValues={(f: any) => { setPage(1); setFilters(f) }}></FormFilters>
             </BarBanner>
 
-            <TableBudget elements={history} Open={OpenModal}></TableBudget>
+            <TableBudget elements={paged.items} Open={OpenModal}></TableBudget>
+            <Pagination page={paged.page} totalPages={paged.totalPages} totalItems={paged.totalItems} onChange={setPage}></Pagination>
 
         </div>
     )

@@ -1,14 +1,15 @@
+import { EmptyPaged } from "@/DTOS/pagination/paged.dto";
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { GroupServiceDto } from "../../../application/groupservice/dto/groupservice.dto";
 
-export async function GET() {
-    let EventosView: Array<GroupServiceDto> = []
+export async function GET(req: NextRequest) {
+    let EventosView: any = EmptyPaged<any>()
     const cookieStore = await cookies()
     const testcookies = cookieStore.get('token')
     try {
         if (testcookies)
-            await fetch(`${process.env.NEXT_SERVICE_BACK_URL}/api/GroupService`, {
+            await fetch(`${process.env.NEXT_SERVICE_BACK_URL}/api/GroupService${req.nextUrl.search}`, {
                 method: 'GET',
                 headers: {
                     'Authorization': `Bearer ${testcookies.value}`
@@ -21,6 +22,6 @@ export async function GET() {
 
                 return NextResponse.json(EventosView)
     } catch (error) {
-        return NextResponse.json(error)
+        return NextResponse.json(EventosView)
     }
 }

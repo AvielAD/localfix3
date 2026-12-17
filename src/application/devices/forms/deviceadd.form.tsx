@@ -1,7 +1,8 @@
 'use client'
+import { CatalogQuery } from "@/DTOS/pagination/paged.dto"
 import { DeviceInputDto } from "@/application/devices/dtos/devices.dto";
 import { GenericModel2Dto } from "@/DTOS/genericdto/generic.dto";
-import { fetcher } from "@/Utilities/FetchHelper/Fetch.helper";
+import { fetcher, listFetcher } from "@/Utilities/FetchHelper/Fetch.helper";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useForm } from "react-hook-form";
 import useSWR from "swr";
@@ -25,7 +26,7 @@ const Add = (params: { OnSubmit: (values: DeviceInputDto) => void }) => {
                 idCategory: 0
             }
         })
-    const catbrand = useSWR('/api/category/brand', fetcher)
+    const catbrand = useSWR(`/api/category/brand${CatalogQuery}`, listFetcher)
 
     const SumbitInfo = (values: any) => {
         params.OnSubmit({ ...values });

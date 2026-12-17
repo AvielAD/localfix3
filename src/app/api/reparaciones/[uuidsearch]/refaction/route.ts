@@ -1,3 +1,4 @@
+import { EmptyPaged } from "@/DTOS/pagination/paged.dto";
 import { cookies } from "next/headers";
 import { ReparacionAllDto } from "@/DTOS/reparaciones/reparacion";
 import { NextRequest, NextResponse } from "next/server";
@@ -7,14 +8,14 @@ import { RefactionDto, RefactionInput } from "@/application/repairs/dto/repair.d
 type Params = Promise<{ uuidsearch: string }>
 
 export async function GET(req: NextRequest, props: { params: Params }) {
-    let EventosView = {} as RefactionDto[]
+    let EventosView: any = EmptyPaged<RefactionDto>()
     const cookieStore = await cookies()
     const testcookies = cookieStore.get('token')
     const params = await props.params
     const idRepair = params.uuidsearch
     try {
         if (testcookies)
-            await fetch(`${process.env.NEXT_SERVICE_BACK_URL}/api/Repair/${idRepair}/Refaccion`, {
+            await fetch(`${process.env.NEXT_SERVICE_BACK_URL}/api/Repair/${idRepair}/Refaccion${req.nextUrl.search}`, {
                 method: 'GET',
                 headers: {
                     'Authorization': `Bearer ${testcookies.value}`

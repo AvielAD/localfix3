@@ -1,8 +1,9 @@
 'use client'
+import { CatalogQuery } from "@/DTOS/pagination/paged.dto"
 import { ReparacionFirstDto, ReparacionFirstInputDto } from "@/DTOS/reparaciones/reparacion";
 import { Field, Form, Formik, FormikProps, ErrorMessage, FieldProps, FormikHelpers, FormikState } from "formik";
 import { date, number, object, string } from 'yup';
-import { postFetcher, fetcher } from '@/Utilities/FetchHelper/Fetch.helper'
+import { postFetcher, fetcher, listFetcher } from '@/Utilities/FetchHelper/Fetch.helper'
 import useSWR from "swr";
 import { DateTime } from "luxon";
 import { BarBanner } from "@avielad/componentspublish";
@@ -45,8 +46,8 @@ const inputClass = "bg-secondary-50 border border-secondary-300 text-secondary-9
 
 const Add = (params: { close: Function, toast: (params: ServerResponseDto) => void }) => {
     const router = useRouter()
-    const { data: DataEquipos } = useSWR<Array<DevicesDto>>('/api/equipos/popular', fetcher)
-    const dataGroupService = useSWR('/api/group_service', fetcher)
+    const { data: DataEquipos } = useSWR<Array<DevicesDto>>(`/api/equipos/popular${CatalogQuery}`, listFetcher)
+    const dataGroupService = useSWR(`/api/group_service${CatalogQuery}`, listFetcher)
 
     const [step, setStep] = useState<number>(0)
     const [saving, setSaving] = useState<boolean>(false)

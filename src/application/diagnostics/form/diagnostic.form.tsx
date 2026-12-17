@@ -1,6 +1,7 @@
 'use client'
+import { CatalogQuery } from "@/DTOS/pagination/paged.dto"
 import { number, object, string } from 'yup';
-import { postFetcher, fetcher } from '@/Utilities/FetchHelper/Fetch.helper'
+import { postFetcher, fetcher, listFetcher } from '@/Utilities/FetchHelper/Fetch.helper'
 import useSWR from "swr";
 import { BarBanner, SkeletonTable } from "@avielad/componentspublish";
 import { ServerResponseDto } from "@avielad/componentspublish/dist/customhooks/Dtos/ServerResponse.dto";
@@ -20,9 +21,9 @@ const schemaValidation = object({
 })
 
 const Add = (params: { close: Function, toast: (params: ServerResponseDto) => void }) => {
-    const { data: DataEquipos } = useSWR<Array<DevicesDto>>('/api/equipos/popular', fetcher)
+    const { data: DataEquipos } = useSWR<Array<DevicesDto>>(`/api/equipos/popular${CatalogQuery}`, listFetcher)
     const [FilterEquipos, setFilterEquipos] = useState<Array<DevicesDto>>()
-    const dataGroupService = useSWR('/api/group_service', fetcher)
+    const dataGroupService = useSWR(`/api/group_service${CatalogQuery}`, listFetcher)
     const [queryFilter, setQueryFilter] = useState<string>("")
     const [onFocusFilter, setOnFocusFilter] = useState<boolean>(false)
 

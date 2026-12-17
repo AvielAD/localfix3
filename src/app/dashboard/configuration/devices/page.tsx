@@ -6,6 +6,8 @@ import { BarBanner, Modal, Toast, useToast } from "@avielad/componentspublish"
 import { DevicesDto, DeviceUpdateInputDto } from "@/application/devices/dtos/devices.dto"
 import { useState } from "react"
 import { fetcher, putFetcher } from "@/Utilities/FetchHelper/Fetch.helper"
+import Pagination from '@/components/pagination/pagination'
+import { AsPaged } from '@/DTOS/pagination/paged.dto'
 import { useRouter } from "next/navigation"
 
 export interface InfoModalDevice {
@@ -14,11 +16,13 @@ export interface InfoModalDevice {
 }
 const Devices = () => {
     const [showModalDevice, setShowModalDevice] = useState({ show: false, info: null } as InfoModalDevice)
-    const diagnosticosData = useSWR('/api/equipos/popular', fetcher)
+    const [page, setPage] = useState(1)
+    const diagnosticosData = useSWR(`/api/equipos/popular?page=${page}`, fetcher, { keepPreviousData: true })
     const Toast1 = useToast();
     const router = useRouter()
 
     if (!diagnosticosData.data) return <>loading...</>
+    const paged = AsPaged<DevicesDto>(diagnosticosData.data)
 
     const OpenModal = (item: DevicesDto) => {
         setShowModalDevice({ show: true, info: item })
@@ -49,9 +53,10 @@ const Devices = () => {
 
             <BarBanner button={ActionButton} title={{ message: "Nuevo Dispositivo", icon: "bi bi-calculator-fill" }} buttonback={{ action: () => router.back() }} ></BarBanner>
             <TableDevice
-                elements={diagnosticosData.data}
+                elements={paged.items}
                 Open={OpenModal}
             ></TableDevice>
+            <Pagination page={paged.page} totalPages={paged.totalPages} totalItems={paged.totalItems} onChange={setPage}></Pagination>
         </div>
     </>)
 }

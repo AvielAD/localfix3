@@ -8,6 +8,8 @@ import { ReparacionDto } from "@/DTOS/reparaciones/reparacion"
 import { useRouter } from "next/navigation"
 import { FormatMedDate } from "@/Utilities/DateTimeHelpers/FormattingDate"
 import { RepairByFilters, RepairInput, RepairResumeDto } from "@/application/repairs/dto/repair.dto"
+import Pagination from '@/components/pagination/pagination'
+import { AsPaged, CatalogQuery, PagedDto } from '@/DTOS/pagination/paged.dto'
 import { GetDefaultFilters } from '@/application/repairs/form/filters.form'
 import HistoryTable from '@/application/repairs/table/history.table'
 const StatusInfo = {
@@ -22,23 +24,24 @@ const BoardFilters: RepairByFilters = { states: [1, 2, 5], name: null, dateStart
 
 const Reparaciones = () => {
     const [dataValuesFilter, setDataValuesFilter] = useState<RepairByFilters>(GetDefaultFilters)
-    const [dataRepair, setDataRepair] = useState<Array<RepairResumeDto>>()
+    const [dataRepair, setDataRepair] = useState<PagedDto<RepairResumeDto>>()
+    const [page, setPage] = useState(1)
     const [dataBoard, setDataBoard] = useState<Array<RepairResumeDto>>()
     const useRefreshContext = useContext(RefreshContext)
     const router = useRouter()
     const [tabView, setTabView] = useState(false)
 
     useEffect(() => {
-        postFetcher('/api/reparaciones/filters', dataValuesFilter)
+        postFetcher(`/api/reparaciones/filters?page=${page}&pageSize=10`, dataValuesFilter)
             .then((data) => {
-                setDataRepair(Array.isArray(data) ? data : [])
+                setDataRepair(AsPaged<RepairResumeDto>(data))
             })
-    }, [dataValuesFilter])
+    }, [dataValuesFilter, page])
 
     useEffect(() => {
-        postFetcher('/api/reparaciones/filters', BoardFilters)
+        postFetcher(`/api/reparaciones/filters${CatalogQuery}`, BoardFilters)
             .then((data) => {
-                setDataBoard(Array.isArray(data) ? data : [])
+                setDataBoard(AsPaged<RepairResumeDto>(data).items)
             })
     }, [useRefreshContext?.refreshValue])
 
@@ -136,8 +139,9 @@ const Reparaciones = () => {
                 </div>
             </div>
             <div className={`${tabView ? '' : 'hidden'}`}>
-                <HistoryTable data={dataRepair} filters={dataValuesFilter}
-                    onChange={(changes) => setDataValuesFilter(prev => ({ ...prev, ...changes }))}></HistoryTable>
+                <HistoryTable data={dataRepair.items} filters={dataValuesFilter}
+                    onChange={(changes) => { setPage(1); setDataValuesFilter(prev => ({ ...prev, ...changes })) }}></HistoryTable>
+                <Pagination page={dataRepair.page} totalPages={dataRepair.totalPages} totalItems={dataRepair.totalItems} onChange={setPage}></Pagination>
             </div>
 
         </div>

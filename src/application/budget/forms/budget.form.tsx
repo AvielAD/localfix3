@@ -1,6 +1,7 @@
 'use client'
+import { CatalogQuery } from "@/DTOS/pagination/paged.dto"
 import { date, number, object, string } from 'yup';
-import { fetcher } from '@/Utilities/FetchHelper/Fetch.helper'
+import { fetcher, listFetcher } from '@/Utilities/FetchHelper/Fetch.helper'
 import useSWR from "swr";
 import { useForm } from "react-hook-form";
 import { DevicesDto } from "@/application/devices/dtos/devices.dto";
@@ -21,8 +22,8 @@ const schemaValidation = object({
 const Add = (params: {
     onSubmit: (values: BudgetInput) => void
 }) => {
-    const { data: DataEquipos } = useSWR<Array<DevicesDto>>('/api/equipos/popular', fetcher)
-    const dataGroupService = useSWR('/api/group_service', fetcher)
+    const { data: DataEquipos } = useSWR<Array<DevicesDto>>(`/api/equipos/popular${CatalogQuery}`, listFetcher)
+    const dataGroupService = useSWR(`/api/group_service${CatalogQuery}`, listFetcher)
 
     const [FilterEquipos, setFilterEquipos] = useState<Array<DevicesDto>>()
     const [queryFilter, setQueryFilter] = useState<string>("")

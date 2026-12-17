@@ -7,10 +7,14 @@ import CardPricing from '@/components/cards/cardpricing'
 import { BudgetDto } from '@/application/budget/dtos/budget.dto'
 import FormRepairNew from '@/application/repairs/form/addrepairfill.form'
 import FormDiagnosticNew from '@/application/diagnostics/form/diagnosticfill.form'
+import Pagination from '@/components/pagination/pagination'
+import { AsPaged, EmptyPaged, PagedDto } from '@/DTOS/pagination/paged.dto'
 import { InputFill } from '@/DTOS/reparaciones/reparacion'
 
 const Reparaciones = () => {
-    const [history, setHistory] = useState([] as Array<BudgetDto>)
+    const [paged, setPaged] = useState<PagedDto<BudgetDto>>(EmptyPaged())
+    const history = paged.items
+    const [page, setPage] = useState(1)
     const [fillData, setFillData] = useState({} as InputFill)
     const [filters, setFilters] = useState({ name: "" })
     const [showModalRepair, setShowModalRepair] = useState(false)
@@ -23,12 +27,12 @@ const Reparaciones = () => {
 
         if (filters.name !== "") {
             setLoading(true)
-            postFetcher(`/api/budget/byfilters`, { title: filters.name })
-                .then((data) => setHistory(Array.isArray(data) ? data : []))
-                .catch(() => setHistory([]))
+            postFetcher(`/api/budget/byfilters?page=${page}`, { title: filters.name })
+                .then((data) => setPaged(AsPaged<BudgetDto>(data)))
+                .catch(() => setPaged(EmptyPaged()))
                 .finally(() => { setLoading(false); setSearched(true) })
         }
-    }, [filters])
+    }, [filters, page])
 
     const setActionModalRepair = async (fill?: InputFill) => {
         if (fill) {
@@ -60,7 +64,7 @@ const Reparaciones = () => {
                 </div>
             </Modal>
             <BarBanner title={{ message: "Panel Presupuestos", icon: "bi bi-calculator-fill" }}>
-                <FormFilters setValues={setFilters}></FormFilters>
+                <FormFilters setValues={(f: any) => { setPage(1); setFilters(f) }}></FormFilters>
             </BarBanner>
             {loading && (
                 <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4'>
@@ -75,7 +79,7 @@ const Reparaciones = () => {
                 </div>
             )}
             {!loading && history.length > 0 && (
-                <p className='mt-4 mb-2 text-sm text-secondary-500'>{history.length} resultado{history.length === 1 ? '' : 's'} para &quot;{filters.name}&quot;</p>
+                <p className='mt-4 mb-2 text-sm text-secondary-500'>{paged.totalItems} resultado{paged.totalItems === 1 ? '' : 's'} para &quot;{filters.name}&quot;</p>
             )}
             <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4'>
                 {
@@ -109,6 +113,7 @@ const Reparaciones = () => {
 
                 }
             </div>
+            <Pagination page={paged.page} totalPages={paged.totalPages} totalItems={paged.totalItems} onChange={setPage}></Pagination>
 
         </div>
     )

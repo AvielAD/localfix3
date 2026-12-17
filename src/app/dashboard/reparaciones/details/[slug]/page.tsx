@@ -8,7 +8,8 @@ import ComponentNota from '@/components/notalocalfix'
 import { use, useEffect, useRef, useState } from "react"
 import { empresadto } from "@/DTOS/empresa/empresa.dto"
 import { FormatMedDate } from "@/Utilities/DateTimeHelpers/FormattingDate"
-import { putFetcher, fetcher } from "@/Utilities/FetchHelper/Fetch.helper"
+import { putFetcher, fetcher, listFetcher } from "@/Utilities/FetchHelper/Fetch.helper"
+import { CatalogQuery } from "@/DTOS/pagination/paged.dto"
 import { AssingStateColor, TreeDto, TreeStates } from '@/UtilitiesLocal/StateChange'
 import { Modal, Toast, useToast } from "@avielad/componentspublish"
 import { BarBanner } from "@avielad/componentspublish"
@@ -31,8 +32,8 @@ const Details = (props: { params: DetailsProps }) => {
     const [showModalRefaction, setShowModalRefaction] = useState(false)
 
     const reparacionDetail = useSWR(`/api/reparaciones/${uuid}`, fetcher)
-    const refactionList = useSWR(`/api/reparaciones/${uuid}/refaction`, fetcher)
-    const statesData = useSWR<Array<StateHistoryDto>>(`/api/reparaciones/${uuid}/state`, fetcher)
+    const refactionList = useSWR(`/api/reparaciones/${uuid}/refaction${CatalogQuery}`, listFetcher)
+    const statesData = useSWR<Array<StateHistoryDto>>(`/api/reparaciones/${uuid}/state${CatalogQuery}`, listFetcher)
     const empresaData = useSWR(`/api/empresa`, fetcher)
     const [copied, setCopied] = useState(false)
     const [pendingState, setPendingState] = useState<TreeDto | null>(null)
